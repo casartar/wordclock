@@ -7,79 +7,67 @@
 
 #include "timer.h"
 #include "led.h"
-#include "stm32f0xx.h"
-#include <string.h>
+#include <Arduino.h>
 #include <stdlib.h>
+#include <string.h>
 
+struct time wordclock_time;
 
-volatile uint32_t updateInterval = 0;
-volatile uint32_t esp8266_Timeout = 0;
-struct time ctime;
+hw_timer_t *Timer0_Cfg = NULL;
 
+static void SysTick_Handler(void);
+static void clock_Counter(void);
+static void IRAM_ATTR Timer0_ISR();
 
-void sysTick_init(void){
-	// Init SysTick Timer
-	SysTick_Config(SystemCoreClock / 1000); // = 1ms
+void sysTick_init(void)
+{
+    Timer0_Cfg = timerBegin(0, 80, true);
+    timerAttachInterrupt(Timer0_Cfg, &SysTick_Handler, true);
+    timerAlarmWrite(Timer0_Cfg, 1000, true);
+    timerAlarmEnable(Timer0_Cfg);
 }
 
-
-void SysTick_Handler (void) {
-
-	clock_Counter();
-	led_Handler();
-	if (updateInterval) updateInterval--;
-	if (esp8266_Timeout) esp8266_Timeout--;
-
+static void SysTick_Handler(void)
+{
+    clock_Counter();
+    led_Handler();
 }
 
-void clock_Counter(void){
+static void clock_Counter(void)
+{
+    static uint16_t millisecondCounter = 0;
 
-	static uint16_t millisecondCounter = 0;
-
-	if(millisecondCounter == 500){
-		// generate blink pulse
-		ctime.blink_2Hz = !ctime.blink_2Hz;
-	}
-	if ( millisecondCounter >= 1000) {
-		// generate blink pulse
-		ctime.blink_1Hz = !ctime.blink_1Hz;
-		ctime.blink_2Hz = !ctime.blink_2Hz;
-		if(ctime.seconds % 2 == 0){
-			ctime.blink_0_5Hz = !ctime.blink_0_5Hz;
-		}
-		if (ctime.seconds >= 60){
-			if(ctime.minutes >= 60){
-				if(ctime.hours >= 24){
-					// new day
-					ctime.hours = 0;
-				}
-				ctime.hours++;
-				ctime.minutes = 0;
-			}
-			ctime.minutes++;
-			ctime.seconds = 0;
-		}
-		ctime.seconds++;
-		millisecondCounter = 0;
-	}
-	millisecondCounter++;
-
-
+    if (millisecondCounter == 500)
+    {
+        // generate blink pulse
+        wordclock_time.blink_2Hz = !wordclock_time.blink_2Hz;
+    }
+    if (millisecondCounter >= 1000)
+    {
+        // generate blink pulse
+        wordclock_time.blink_1Hz = !wordclock_time.blink_1Hz;
+        wordclock_time.blink_2Hz = !wordclock_time.blink_2Hz;
+        if (wordclock_time.seconds % 2 == 0)
+        {
+            wordclock_time.blink_0_5Hz = !wordclock_time.blink_0_5Hz;
+        }
+        if (wordclock_time.seconds >= 60)
+        {
+            if (wordclock_time.minutes >= 60)
+            {
+                if (wordclock_time.hours >= 24)
+                {
+                    // new day
+                    wordclock_time.hours = 0;
+                }
+                wordclock_time.hours++;
+                wordclock_time.minutes = 0;
+            }
+            wordclock_time.minutes++;
+            wordclock_time.seconds = 0;
+        }
+        wordclock_time.seconds++;
+        millisecondCounter = 0;
+    }
+    millisecondCounter++;
 }
-
-
-
-/*
- 	static uint8_t ledStatus = 0;
-
- // toggle LED for testing
-		if (ledStatus == 1) {
-			led_greenOFF();
-			ledStatus = 0;
-		}
-		else{
-			led_greenON();
-			ledStatus = 1;
-		}
-
- */
